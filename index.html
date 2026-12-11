@@ -1,0 +1,932 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>AFET HATTI: İlk 72 Saat - Taktik Haberleşme Oyunu</title>
+    <style>
+        /* --- SIFIRLAMA VE TEMEL DEĞİŞKENLER --- */
+        :root {
+            --bg-dark: #060b14;
+            --bg-panel: #0f172a;
+            --bg-card: #1e293b;
+            --border: #334155;
+            --text-main: #f8fafc;
+            --text-dim: #94a3b8;
+            --cyan: #06b6d4;
+            --emerald: #10b981;
+            --amber: #f59e0b;
+            --rose: #f43f5e;
+            --purple: #a855f7;
+            --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            font-family: var(--font-sans);
+            background-color: var(--bg-dark);
+            color: var(--text-main);
+            height: 100vh;
+            width: 100vw;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* --- ÜST HUD (BİLGİ ÇUBUĞU) --- */
+        header {
+            background-color: var(--bg-panel);
+            border-bottom: 1px solid var(--border);
+            padding: 8px 16px;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            z-index: 20;
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .status-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: var(--emerald);
+            box-shadow: 0 0 8px var(--emerald);
+            animation: pulse 1.5s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.4; transform: scale(1.2); }
+        }
+
+        .brand h1 {
+            font-size: 1rem;
+            font-weight: 800;
+            letter-spacing: 0.03em;
+            color: #fff;
+        }
+
+        .brand span {
+            font-size: 0.72rem;
+            color: var(--cyan);
+            display: block;
+        }
+
+        .hud-stats {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        .stat-pill {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            padding: 4px 12px;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 0.82rem;
+            font-weight: 700;
+        }
+
+        .stat-label {
+            color: var(--text-dim);
+            font-size: 0.7rem;
+            font-weight: 500;
+            text-transform: uppercase;
+        }
+
+        .val-cyan { color: var(--cyan); font-family: var(--font-mono); }
+        .val-amber { color: var(--amber); font-family: var(--font-mono); }
+        .val-emerald { color: var(--emerald); font-family: var(--font-mono); }
+        .val-rose { color: var(--rose); font-family: var(--font-mono); }
+
+        .btn-icon {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            color: var(--text-main);
+            padding: 6px 10px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 0.85rem;
+            font-weight: 600;
+            transition: all 0.15s;
+        }
+        .btn-icon:hover { border-color: var(--cyan); color: var(--cyan); }
+
+        /* --- OYUN ALANI --- */
+        main {
+            flex: 1;
+            position: relative;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            cursor: crosshair;
+            touch-action: none;
+        }
+
+        /* --- ALT ARAÇ ÇUBUĞU (ENVANTER) --- */
+        .toolbar {
+            background-color: var(--bg-panel);
+            border-top: 1px solid var(--border);
+            padding: 10px 16px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            flex-wrap: wrap;
+            z-index: 20;
+        }
+
+        .tool-card {
+            background: var(--bg-card);
+            border: 2px solid var(--border);
+            border-radius: 10px;
+            padding: 8px 14px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            transition: all 0.15s;
+            min-width: 150px;
+        }
+
+        .tool-card:hover {
+            transform: translateY(-2px);
+            border-color: #64748b;
+        }
+
+        .tool-card.active {
+            border-color: var(--cyan);
+            background: rgba(6, 182, 212, 0.12);
+            box-shadow: 0 0 15px rgba(6, 182, 212, 0.25);
+        }
+
+        .tool-icon {
+            font-size: 1.3rem;
+        }
+
+        .tool-info {
+            text-align: left;
+        }
+
+        .tool-name {
+            font-size: 0.82rem;
+            font-weight: 700;
+            color: #fff;
+        }
+
+        .tool-cost {
+            font-size: 0.72rem;
+            color: var(--amber);
+            font-family: var(--font-mono);
+            font-weight: 600;
+        }
+
+        /* --- BİLDİRİM BANNERI --- */
+        #alert-banner {
+            position: absolute;
+            top: 14px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(244, 63, 94, 0.9);
+            color: #fff;
+            padding: 8px 20px;
+            border-radius: 20px;
+            font-size: 0.85rem;
+            font-weight: 700;
+            letter-spacing: 0.03em;
+            box-shadow: 0 4px 20px rgba(244, 63, 94, 0.5);
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.3s;
+            z-index: 25;
+            white-space: nowrap;
+        }
+
+        /* --- BAŞLANGIÇ VE OYUN SONU MODALI --- */
+        #modal {
+            position: fixed;
+            inset: 0;
+            background: rgba(6, 11, 20, 0.88);
+            backdrop-filter: blur(6px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            z-index: 50;
+        }
+
+        #modal.hidden {
+            display: none;
+        }
+
+        .modal-box {
+            background: var(--bg-panel);
+            border: 1px solid var(--cyan);
+            border-radius: 16px;
+            max-width: 520px;
+            width: 100%;
+            padding: 28px;
+            text-align: center;
+            box-shadow: 0 0 40px rgba(6, 182, 212, 0.25);
+        }
+
+        .modal-badge {
+            display: inline-block;
+            background: rgba(6, 182, 212, 0.15);
+            color: var(--cyan);
+            border: 1px solid rgba(6, 182, 212, 0.4);
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 0.75rem;
+            font-weight: 700;
+            margin-bottom: 12px;
+        }
+
+        .modal-box h2 {
+            font-size: 1.6rem;
+            font-weight: 800;
+            margin-bottom: 10px;
+            color: #fff;
+        }
+
+        .modal-box p {
+            font-size: 0.9rem;
+            color: var(--text-dim);
+            margin-bottom: 18px;
+            line-height: 1.5;
+        }
+
+        .guide-list {
+            text-align: left;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 14px;
+            margin-bottom: 20px;
+            font-size: 0.82rem;
+            color: #cbd5e1;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .btn-start {
+            width: 100%;
+            padding: 14px;
+            border-radius: 10px;
+            border: none;
+            background: linear-gradient(135deg, #06b6d4, #2563eb);
+            color: #fff;
+            font-size: 1rem;
+            font-weight: 800;
+            cursor: pointer;
+            box-shadow: 0 4px 15px rgba(6, 182, 212, 0.4);
+            transition: transform 0.15s;
+        }
+        .btn-start:hover { transform: scale(1.02); }
+        .btn-start:active { transform: scale(0.98); }
+
+        @media (max-width: 640px) {
+            .tool-card { min-width: 110px; padding: 6px 10px; }
+            .tool-name { font-size: 0.74rem; }
+            .brand h1 { font-size: 0.9rem; }
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div class="brand">
+            <span class="status-dot"></span>
+            <div>
+                <h1>AFET HATTI: İLK 72 SAAT</h1>
+                <span>Taktik Haberleşme &amp; Örgü Ağ Operasyonu</span>
+            </div>
+        </div>
+
+        <div class="hud-stats">
+            <div class="stat-pill">
+                <span class="stat-label">Skor</span>
+                <span id="ui-score" class="val-cyan">0</span>
+            </div>
+            <div class="stat-pill">
+                <span class="stat-label">OP (Bütçe)</span>
+                <span id="ui-op" class="val-amber">120</span>
+            </div>
+            <div class="stat-pill">
+                <span class="stat-label">Dalga</span>
+                <span id="ui-wave" class="val-emerald">1</span>
+            </div>
+            <div class="stat-pill">
+                <span class="stat-label">Can</span>
+                <span id="ui-lives" class="val-rose">❤️❤️❤️</span>
+            </div>
+            <button id="btn-sound" class="btn-icon" title="Sesi Aç/Kapat">🔊</button>
+        </div>
+    </header>
+
+    <main id="game-container">
+        <div id="alert-banner">⚠️ ARTÇI SARSINTI! BAZI RÖLELER HASAR GÖRDÜ!</div>
+        <canvas id="gameCanvas"></canvas>
+    </main>
+
+    <footer class="toolbar">
+        <div class="tool-card active" data-tool="mesh" data-cost="30">
+            <div class="tool-icon">📡</div>
+            <div class="tool-info">
+                <div class="tool-name">Mesh Düğümü</div>
+                <div class="tool-cost">30 OP | Çok Sekmeli</div>
+            </div>
+        </div>
+        <div class="tool-card" data-tool="drone" data-cost="50">
+            <div class="tool-icon">🚁</div>
+            <div class="tool-info">
+                <div class="tool-name">Drone Röle</div>
+                <div class="tool-cost">50 OP | Hava Aktarıcı</div>
+            </div>
+        </div>
+        <div class="tool-card" data-tool="cow" data-cost="75">
+            <div class="tool-icon">🚛</div>
+            <div class="tool-info">
+                <div class="tool-name">COW Aracı</div>
+                <div class="tool-cost">75 OP | Geniş Kapsama</div>
+            </div>
+        </div>
+        <div class="tool-card" data-tool="repair" data-cost="15">
+            <div class="tool-icon">⚡</div>
+            <div class="tool-info">
+                <div class="tool-name">Onar / Güç Ver</div>
+                <div class="tool-cost">15 OP | Arızaya Tıkla</div>
+            </div>
+        </div>
+    </footer>
+
+    <!-- BAŞLANGIÇ / BİTİŞ EKRANI -->
+    <div id="modal">
+        <div class="modal-box">
+            <div class="modal-badge">ÇEVRİMDIŞI MESH &amp; TAKTİK AĞ OYUNU</div>
+            <h2 id="modal-title">AFET HATTI: İLK 72 SAAT</h2>
+            <p id="modal-desc">
+                Büyük deprem sonrası sabit GSM kuleleri çöktü! Arama-kurtarma (SAR) ekipleri enkaz ve dağlık bölgelerden SOS gönderiyor.
+            </p>
+            <div class="guide-list">
+                <div>🟢 <strong>Amaç:</strong> Tüm SAR ekiplerini <strong>AFAD Komuta Merkezi</strong>'ne bağla.</div>
+                <div>📡 <strong>Mesh &amp; COW:</strong> Haritaya tıklayarak röleler kur ve sinyal zinciri oluştur.</div>
+                <div>⚡ <strong>Artçı Sarsıntı:</strong> Kırmızıya dönen arızalı düğümleri onar veya alternatif <em>Self-Healing</em> rotası kur!</div>
+                <div>⏱️ <strong>Dikkat:</strong> Bağlantısız kalan ekibin SOS süresi dolarsa can kaybedersin!</div>
+            </div>
+            <button id="btn-start" class="btn-start">OPERASYONU BAŞLAT</button>
+        </div>
+    </div>
+
+    <script>
+        (function () {
+            "use strict";
+
+            // --- SES MOTORU (HARİCİ DOSYA YOK - WEB AUDIO API) ---
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            let audioCtx = null;
+            let soundOn = true;
+
+            function playTone(freq, type, duration, vol = 0.1) {
+                if (!soundOn) return;
+                try {
+                    if (!audioCtx) audioCtx = new AudioCtx();
+                    if (audioCtx.state === 'suspended') audioCtx.resume();
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.type = type;
+                    osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+                    gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.start();
+                    osc.stop(audioCtx.currentTime + duration);
+                } catch (e) {}
+            }
+
+            const sfx = {
+                place: () => { playTone(520, 'sine', 0.1, 0.12); setTimeout(() => playTone(780, 'sine', 0.12, 0.1), 60); },
+                packet: () => playTone(880, 'triangle', 0.08, 0.05),
+                error: () => playTone(180, 'sawtooth', 0.2, 0.12),
+                quake: () => { playTone(85, 'sawtooth', 0.4, 0.18); setTimeout(() => playTone(65, 'sawtooth', 0.4, 0.15), 150); },
+                repair: () => { playTone(440, 'sine', 0.1, 0.1); setTimeout(() => playTone(660, 'sine', 0.15, 0.1), 80); }
+            };
+
+            // --- OYUN DURUMU ---
+            const canvas = document.getElementById('gameCanvas');
+            const ctx = canvas.getContext('2d');
+            const container = document.getElementById('game-container');
+            const modal = document.getElementById('modal');
+            const alertBanner = document.getElementById('alert-banner');
+
+            let state = 'menu'; // 'menu', 'playing', 'gameover'
+            let score = 0;
+            let op = 120; // Operasyon Puanı (Para)
+            let wave = 1;
+            let lives = 3;
+            let selectedTool = 'mesh';
+            let shakeTime = 0;
+            let frameCount = 0;
+
+            let nodes = [];     // Komuta, Mesh, Drone, COW
+            let teams = [];     // SAR Ekipleri (SOS gönderenler)
+            let packets = [];   // Akan veri paketleri
+            let particles = []; // Efektler
+
+            const TOOL_CONFIG = {
+                mesh:  { cost: 30, range: 155, radius: 12, color: '#06b6d4', label: 'Mesh' },
+                drone: { cost: 50, range: 205, radius: 13, color: '#a855f7', label: 'Drone' },
+                cow:   { cost: 75, range: 265, radius: 16, color: '#f59e0b', label: 'COW' },
+                repair:{ cost: 15 }
+            };
+
+            // --- BOYUTLANDIRMA ---
+            function resize() {
+                canvas.width = container.clientWidth;
+                canvas.height = container.clientHeight;
+            }
+            window.addEventListener('resize', resize);
+            resize();
+
+            // --- OYUNU BAŞLAT ---
+            function startGame() {
+                score = 0;
+                op = 130;
+                wave = 1;
+                lives = 3;
+                nodes = [];
+                teams = [];
+                packets = [];
+                particles = [];
+                frameCount = 0;
+                shakeTime = 0;
+
+                // AFAD Komuta Merkezi (Merkez-Sol)
+                nodes.push({
+                    id: 'cmd',
+                    type: 'command',
+                    label: 'AFAD KOMUTA',
+                    x: canvas.width * 0.15,
+                    y: canvas.height * 0.5,
+                    radius: 20,
+                    range: 170,
+                    color: '#10b981',
+                    active: true
+                });
+
+                // İlk 2 SAR Ekibi
+                spawnTeam();
+                spawnTeam();
+
+                state = 'playing';
+                modal.classList.add('hidden');
+                updateUI();
+                sfx.place();
+            }
+
+            // --- SAR EKİBİ OLUŞTUR ---
+            function spawnTeam() {
+                const margin = 50;
+                let x, y, tries = 0;
+                do {
+                    x = canvas.width * 0.35 + Math.random() * (canvas.width * 0.65 - margin);
+                    y = margin + Math.random() * (canvas.height - margin * 2);
+                    tries++;
+                } while (tries < 20 && nodes.some(n => Math.hypot(n.x - x, n.y - y) < 70));
+
+                const types = ['Enkaz SAR', 'Maden Ekip', 'Dağ Kurtarma', 'İlk Yardım'];
+                teams.push({
+                    id: 'team_' + Date.now() + Math.random(),
+                    label: types[Math.floor(Math.random() * types.length)],
+                    x, y,
+                    radius: 13,
+                    range: 145,
+                    maxTimer: 1800, // ~30 saniye bağlantı kesilirse can gider
+                    timer: 1800,
+                    connected: false,
+                    path: null
+                });
+            }
+
+            // --- EN KISA YOL (BFS) ---
+            function findPathToCommand(team) {
+                const cmd = nodes[0];
+                const allActive = nodes.filter(n => n.active);
+                const queue = [[team]];
+                const visited = new Set([team.id]);
+
+                while (queue.length > 0) {
+                    const path = queue.shift();
+                    const curr = path[path.length - 1];
+                    if (curr.id === cmd.id) return path;
+
+                    for (const n of allActive) {
+                        if (visited.has(n.id)) continue;
+                        const dist = Math.hypot(curr.x - n.x, curr.y - n.y);
+                        if (dist <= Math.max(curr.range, n.range)) {
+                            visited.add(n.id);
+                            queue.push([...path, n]);
+                        }
+                    }
+                }
+                return null;
+            }
+
+            function updateConnections() {
+                teams.forEach(t => {
+                    t.path = findPathToCommand(t);
+                    t.connected = (t.path !== null);
+                });
+            }
+
+            // --- ARTÇI SARSINTI OLAYI ---
+            function triggerQuake() {
+                const relayNodes = nodes.filter(n => n.type !== 'command' && n.active);
+                if (relayNodes.length === 0) return;
+
+                sfx.quake();
+                shakeTime = 25;
+                alertBanner.style.opacity = '1';
+                setTimeout(() => { alertBanner.style.opacity = '0'; }, 3000);
+
+                // Rastgele 1 veya 2 düğümü arızalandır
+                const count = Math.min(relayNodes.length, wave > 3 ? 2 : 1);
+                for (let i = 0; i < count; i++) {
+                    const target = relayNodes[Math.floor(Math.random() * relayNodes.length)];
+                    target.active = false;
+                    createParticles(target.x, target.y, '#f43f5e', 15);
+                }
+                updateConnections();
+            }
+
+            // --- PARÇACIK EFEKTİ ---
+            function createParticles(x, y, color, count = 10) {
+                for (let i = 0; i < count; i++) {
+                    particles.push({
+                        x, y,
+                        vx: (Math.random() - 0.5) * 6,
+                        vy: (Math.random() - 0.5) * 6,
+                        life: 1,
+                        color
+                    });
+                }
+            }
+
+            // --- GÜNCELLEME DÖNGÜSÜ ---
+            function update() {
+                if (state !== 'playing') return;
+                frameCount++;
+
+                if (shakeTime > 0) shakeTime--;
+
+                // Drone hafifçe süzülsün
+                nodes.forEach(n => {
+                    if (n.type === 'drone' && n.active) {
+                        n.y += Math.sin(frameCount * 0.05 + n.x) * 0.35;
+                    }
+                });
+
+                // Her 20 karede bir bağlantıları kontrol et
+                if (frameCount % 20 === 0) {
+                    updateConnections();
+                }
+
+                // Bağlı ekiplerden veri paketi gönder
+                if (frameCount % 90 === 0) {
+                    teams.forEach(t => {
+                        if (t.connected && t.path) {
+                            packets.push({
+                                path: t.path,
+                                seg: 0,
+                                prog: 0,
+                                speed: 0.04,
+                                color: '#22d3ee'
+                            });
+                        }
+                    });
+                }
+
+                // Yeni ekip ekleme ve Dalga artışı
+                if (frameCount % 600 === 0 && teams.length < 10) {
+                    spawnTeam();
+                    wave++;
+                    op += 25; // Dalga bonusu
+                    updateUI();
+                }
+
+                // Artçı sarsıntı tetikleme
+                if (frameCount > 300 && frameCount % 750 === 0) {
+                    triggerQuake();
+                }
+
+                // Ekip SOS sayaçları
+                for (let i = teams.length - 1; i >= 0; i--) {
+                    const t = teams[i];
+                    if (t.connected) {
+                        t.timer = Math.min(t.maxTimer, t.timer + 4);
+                    } else {
+                        t.timer -= 1;
+                        if (t.timer <= 0) {
+                            lives--;
+                            sfx.error();
+                            createParticles(t.x, t.y, '#f43f5e', 20);
+                            teams.splice(i, 1);
+                            spawnTeam();
+                            updateUI();
+                            if (lives <= 0) {
+                                endGame();
+                                return;
+                            }
+                        }
+                    }
+                }
+
+                // Paket hareketleri
+                for (let i = packets.length - 1; i >= 0; i--) {
+                    const p = packets[i];
+                    const from = p.path[p.seg];
+                    const to = p.path[p.seg + 1];
+                    if (!from || !to) { packets.splice(i, 1); continue; }
+
+                    p.prog += p.speed;
+                    if (p.prog >= 1) {
+                        p.prog = 0;
+                        p.seg++;
+                        if (p.seg >= p.path.length - 1) {
+                            score += 15;
+                            op += 4;
+                            sfx.packet();
+                            updateUI();
+                            packets.splice(i, 1);
+                        }
+                    }
+                }
+
+                // Parçacıklar
+                for (let i = particles.length - 1; i >= 0; i--) {
+                    const pt = particles[i];
+                    pt.x += pt.vx;
+                    pt.y += pt.vy;
+                    pt.life -= 0.03;
+                    if (pt.life <= 0) particles.splice(i, 1);
+                }
+            }
+
+            // --- ÇİZİM DÖNGÜSÜ ---
+            function draw() {
+                ctx.save();
+                if (shakeTime > 0) {
+                    const dx = (Math.random() - 0.5) * 8;
+                    const dy = (Math.random() - 0.5) * 8;
+                    ctx.translate(dx, dy);
+                }
+
+                ctx.fillStyle = '#060b14';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+                // Taktik Radar Izgarası
+                ctx.strokeStyle = '#0f172a';
+                ctx.lineWidth = 1;
+                for (let x = 0; x < canvas.width; x += 45) {
+                    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height); ctx.stroke();
+                }
+                for (let y = 0; y < canvas.height; y += 45) {
+                    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke();
+                }
+
+                // Aktif Düğümler Arası Bağlantılar
+                for (let i = 0; i < nodes.length; i++) {
+                    for (let j = i + 1; j < nodes.length; j++) {
+                        const a = nodes[i], b = nodes[j];
+                        if (!a.active || !b.active) continue;
+                        if (Math.hypot(a.x - b.x, a.y - b.y) <= Math.max(a.range, b.range)) {
+                            ctx.beginPath();
+                            ctx.moveTo(a.x, a.y);
+                            ctx.lineTo(b.x, b.y);
+                            ctx.strokeStyle = 'rgba(6, 182, 212, 0.25)';
+                            ctx.setLineDash([5, 5]);
+                            ctx.lineWidth = 1.5;
+                            ctx.stroke();
+                            ctx.setLineDash([]);
+                        }
+                    }
+                }
+
+                // Ekiplerin Bağlantı Çizgileri
+                teams.forEach(t => {
+                    if (t.connected && t.path && t.path.length > 1) {
+                        ctx.beginPath();
+                        ctx.moveTo(t.x, t.y);
+                        ctx.lineTo(t.path[1].x, t.path[1].y);
+                        ctx.strokeStyle = 'rgba(16, 185, 129, 0.4)';
+                        ctx.lineWidth = 2;
+                        ctx.stroke();
+                    }
+                });
+
+                // Düğümler (Komuta, Mesh, Drone, COW)
+                nodes.forEach(n => {
+                    if (n.active) {
+                        ctx.beginPath();
+                        ctx.arc(n.x, n.y, n.range * 0.5, 0, Math.PI * 2);
+                        ctx.fillStyle = n.type === 'cow' ? 'rgba(245, 158, 11, 0.05)' : 'rgba(6, 182, 212, 0.04)';
+                        ctx.fill();
+                        ctx.strokeStyle = 'rgba(255,255,255,0.05)';
+                        ctx.stroke();
+                    }
+
+                    ctx.beginPath();
+                    ctx.arc(n.x, n.y, n.radius, 0, Math.PI * 2);
+                    ctx.fillStyle = n.active ? n.color : '#f43f5e';
+                    ctx.shadowBlur = n.active ? 12 : 18;
+                    ctx.shadowColor = n.active ? n.color : '#f43f5e';
+                    ctx.fill();
+                    ctx.shadowBlur = 0;
+
+                    ctx.fillStyle = n.active ? '#e2e8f0' : '#fda4af';
+                    ctx.font = 'bold 11px system-ui, sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.fillText(n.active ? n.label : '⚠️ ARIZA (TIKLA)', n.x, n.y + n.radius + 14);
+                });
+
+                // SAR Ekipleri
+                teams.forEach(t => {
+                    // SOS Halkası
+                    if (!t.connected) {
+                        const pulseR = t.radius + (frameCount % 30) * 0.6;
+                        ctx.beginPath();
+                        ctx.arc(t.x, t.y, pulseR, 0, Math.PI * 2);
+                        ctx.strokeStyle = `rgba(244, 63, 94, ${1 - (frameCount % 30) / 30})`;
+                        ctx.lineWidth = 2;
+                        ctx.stroke();
+                    }
+
+                    ctx.beginPath();
+                    ctx.arc(t.x, t.y, t.radius, 0, Math.PI * 2);
+                    ctx.fillStyle = t.connected ? '#10b981' : '#f43f5e';
+                    ctx.fill();
+
+                    // Zaman Çubuğu
+                    const barW = 34;
+                    const pct = Math.max(0, t.timer / t.maxTimer);
+                    ctx.fillStyle = '#1e293b';
+                    ctx.fillRect(t.x - barW / 2, t.y - t.radius - 10, barW, 4);
+                    ctx.fillStyle = pct > 0.4 ? '#10b981' : '#f43f5e';
+                    ctx.fillRect(t.x - barW / 2, t.y - t.radius - 10, barW * pct, 4);
+
+                    ctx.fillStyle = '#cbd5e1';
+                    ctx.font = '10px system-ui, sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.fillText(t.label, t.x, t.y + t.radius + 13);
+                });
+
+                // Veri Paketleri
+                packets.forEach(p => {
+                    const from = p.path[p.seg];
+                    const to = p.path[p.seg + 1];
+                    if (!from || !to) return;
+                    const px = from.x + (to.x - from.x) * p.prog;
+                    const py = from.y + (to.y - from.y) * p.prog;
+
+                    ctx.beginPath();
+                    ctx.arc(px, py, 4.5, 0, Math.PI * 2);
+                    ctx.fillStyle = p.color;
+                    ctx.shadowBlur = 10;
+                    ctx.shadowColor = p.color;
+                    ctx.fill();
+                    ctx.shadowBlur = 0;
+                });
+
+                // Parçacıklar
+                particles.forEach(pt => {
+                    ctx.globalAlpha = pt.life;
+                    ctx.fillStyle = pt.color;
+                    ctx.beginPath();
+                    ctx.arc(pt.x, pt.y, 3, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.globalAlpha = 1;
+                });
+
+                ctx.restore();
+            }
+
+            function loop() {
+                update();
+                draw();
+                requestAnimationFrame(loop);
+            }
+
+            // --- ETKİLEŞİM (TIKLAMA / DOKUNMA) ---
+            function handleInput(clientX, clientY) {
+                if (state !== 'playing') return;
+                const rect = canvas.getBoundingClientRect();
+                const x = clientX - rect.left;
+                const y = clientY - rect.top;
+
+                // Önce arızalı bir düğüme tıklandı mı kontrol et
+                const brokenNode = nodes.find(n => !n.active && Math.hypot(n.x - x, n.y - y) <= n.radius + 15);
+                if (brokenNode) {
+                    if (op >= TOOL_CONFIG.repair.cost) {
+                        op -= TOOL_CONFIG.repair.cost;
+                        brokenNode.active = true;
+                        sfx.repair();
+                        createParticles(brokenNode.x, brokenNode.y, '#10b981', 12);
+                        updateConnections();
+                        updateUI();
+                    } else {
+                        sfx.error();
+                    }
+                    return;
+                }
+
+                if (selectedTool === 'repair') return;
+
+                const cfg = TOOL_CONFIG[selectedTool];
+                if (op >= cfg.cost) {
+                    op -= cfg.cost;
+                    nodes.push({
+                        id: 'n_' + Date.now(),
+                        type: selectedTool,
+                        label: cfg.label,
+                        x, y,
+                        radius: cfg.radius,
+                        range: cfg.range,
+                        color: cfg.color,
+                        active: true
+                    });
+                    sfx.place();
+                    createParticles(x, y, cfg.color, 10);
+                    updateConnections();
+                    updateUI();
+                } else {
+                    sfx.error();
+                }
+            }
+
+            canvas.addEventListener('pointerdown', (e) => handleInput(e.clientX, e.clientY));
+
+            // Araç Seçimi
+            document.querySelectorAll('.tool-card').forEach(card => {
+                card.addEventListener('click', () => {
+                    document.querySelectorAll('.tool-card').forEach(c => c.classList.remove('active'));
+                    card.classList.add('active');
+                    selectedTool = card.getAttribute('data-tool');
+                });
+            });
+
+            function updateUI() {
+                document.getElementById('ui-score').textContent = score;
+                document.getElementById('ui-op').textContent = op;
+                document.getElementById('ui-wave').textContent = wave;
+                document.getElementById('ui-lives').textContent = '❤️'.repeat(Math.max(0, lives)) || '💔';
+            }
+
+            function endGame() {
+                state = 'gameover';
+                document.getElementById('modal-title').textContent = 'OPERASYON SONA ERDİ';
+                document.getElementById('modal-desc').textContent = `Toplam Skorunuz: ${score} | Ulaşılan Dalga: ${wave}. Tekrar deneyerek daha dayanıklı bir haberleşme ağı kurun!`;
+                document.getElementById('btn-start').textContent = 'YENİDEN BAŞLAT';
+                modal.classList.remove('hidden');
+            }
+
+            document.getElementById('btn-start').addEventListener('click', startGame);
+            document.getElementById('btn-sound').addEventListener('click', (e) => {
+                soundOn = !soundOn;
+                e.target.textContent = soundOn ? '🔊' : '🔇';
+            });
+
+            window.onload = function () {
+                resize();
+                loop();
+            };
+        })();
+    </script>
+</body>
+</html>
